@@ -1,0 +1,48 @@
+{
+  "name": "canvas",
+  "displayName": "Canvas",
+  "version": "0.2.1",
+  "description": "Ask the agent for an analysis and get a live, interactive React canvas rendered beside the chat — Cursor Canvas for KiroCrew.",
+  "author": "Kiro Crew Maintainers",
+  "tags": ["canvas", "react", "visualization", "artifact", "analysis"],
+  "skills": [
+    "skills/canvas-author"
+  ],
+  "agents": [
+    "agents/canvas-refresher.json"
+  ],
+  "permissions": {
+    "api": [
+      "/api/chat",
+      "/api/chat/*",
+      "/api/approvals",
+      "/api/approvals/*",
+      "/api/file-read",
+      "/api/apps/canvas",
+      "/api/apps/canvas/*"
+    ],
+    "mcpTools": [],
+    "network": false,
+    "storage": true,
+    "spawn": true
+  },
+  "backend": {
+    "hooks": {
+      "routes": "backend.routes:register_routes"
+    }
+  },
+  "ui": {
+    "entry": "index.mjs",
+    "pages": [
+      {
+        "route": "/canvas",
+        "label": "Canvas",
+        "iconUrl": "icon.svg"
+      }
+    ]
+  },
+  "setup": {
+    "onInstall": "scripts/install.sh",
+    "onUninstall": "scripts/uninstall.sh"
+  }
+}

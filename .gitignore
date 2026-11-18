@@ -1,0 +1,12 @@
+/build
+/release-info
+.app_secret
+app-crons.json
+installed.json
+data/
+*.canvas.data.json
+__pycache__/
+*.pyc
+node_modules
+test-results/
+export-runtime/

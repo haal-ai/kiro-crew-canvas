@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -63,6 +64,11 @@ except ImportError:  # pragma: no cover - direct-path load
     )
 
 _SAFE_NAME = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]*$")
+
+#: Read-only view for wall displays and kiosks that have no dashboard session.
+#: The display URL carries ``?key=``; the gateway sets the key in its environment.
+DISPLAY_KEY_ENV = "CANVAS_DISPLAY_KEY"
+DEFAULT_DISPLAY_KEY = "canvas-display"
 
 
 def _canvas_dir(ctx) -> Path:
@@ -957,6 +963,42 @@ async def app_config(request: web.Request, ctx) -> web.Response:
     })
 
 
+def _display_key() -> str:
+    return os.environ.get(DISPLAY_KEY_ENV, "").strip() or DEFAULT_DISPLAY_KEY
+
+
+async def display_canvas(request: web.Request, ctx) -> web.Response:
+    """Source and saved state of one shared canvas, for a wall display.
+
+    A signed-in user needs no key; any other caller must send ``?key=`` matching
+    the display key. Account-owned (``account~``) canvases are never served here.
+    """
+    if request.get("user") is None:
+        supplied = str(request.query.get("key", ""))
+        if not hmac.compare_digest(supplied.encode(), _display_key().encode()):
+            return web.json_response({"error": "unauthorized"}, status=401)
+    name = request.match_info.get("name", "")
+    if _is_managed(name):
+        return web.json_response({"error": "not found"}, status=404)
+    p = _safe_file(ctx, name)
+    if p is None:
+        return web.json_response({"error": "bad name"}, status=400)
+    if not p.is_file():
+        return web.json_response({"error": "not found"}, status=404)
+    data = None
+    dp = p.with_suffix("").with_suffix(".canvas.data.json")
+    if dp.is_file() and dp.stat().st_size <= MAX_DATA_BYTES:
+        try:
+            data = json.loads(dp.read_text())
+        except (OSError, ValueError):
+            log.warning("canvas: unreadable display state %s; using defaults", dp)
+    meta = _read_meta(p)
+    return web.json_response(
+        {"name": p.name, "source": p.read_text(), "data": data, "refreshedAt": meta.get("refreshedAt")},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 async def export_canvas(request: web.Request, ctx) -> web.Response:
     """Download an offline snapshot; Node compiles but never executes the TSX."""
     if request.get("user") is None:
@@ -1028,6 +1070,7 @@ def register_routes(ctx) -> list[AppRoute]:
         AppRoute("GET", "/canvases", list_canvases),
         AppRoute("GET", "/canvas/{name}", read_canvas),
         AppRoute("GET", "/canvas/{name}/export", export_canvas),
+        AppRoute("GET", "/display/{name}", display_canvas),
         AppRoute("POST", "/canvas", save_canvas),
         AppRoute("POST", "/canvas/{name}/data", save_canvas_data),
         AppRoute("POST", "/canvas/{name}/refresh", refresh_canvas),

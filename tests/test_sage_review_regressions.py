@@ -216,6 +216,7 @@ def test_all_routes_still_registered(ctx):
         ("GET", "/canvases"),
         ("GET", "/canvas/{name}"),
         ("GET", "/canvas/{name}/export"),
+        ("GET", "/display/{name}"),
         ("POST", "/canvas"),
         ("POST", "/canvas/{name}/data"),
         ("POST", "/canvas/{name}/refresh"),
